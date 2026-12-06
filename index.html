@@ -22,7 +22,11 @@ body.editing{overflow:hidden;overscroll-behavior:none}
 #editorScreen #view,#editorScreen #canvas{touch-action:none;-webkit-touch-callout:none;-webkit-user-drag:none;-webkit-tap-highlight-color:transparent}
 #editorScreen #canvas{pointer-events:none}
 #editorScreen #view{cursor:crosshair}
-</style></head><body><main><header><div><h1>Picto AR Studio</h1><p>全身イラストから、現実空間へ。</p></div><span class="tag">PWA 0.9</span></header>
+
+/* Suppress Safari double-tap zoom throughout the app, while retaining normal scrolling and accessible pinch zoom outside the editor. */
+html,body,main,main *,#editorScreen,#editorScreen *{touch-action:manipulation}
+#editorScreen #view,#editorScreen #view *{touch-action:none}
+</style></head><body><main><header><div><h1>Picto AR Studio</h1><p>全身イラストから、現実空間へ。</p></div><span class="tag">PWA 0.9.1</span></header>
 <section class="panel" style="margin-bottom:14px" aria-labelledby="readerTitle">
 <div class="step">AR / READER</div><h2 id="readerTitle">保存済みARを開く</h2>
 <label for="readerFile">「ファイル」からUSDZを選択</label>
@@ -153,6 +157,30 @@ function moveInput(e){if(!pointers.has(e.pointerId))return;e.preventDefault();co
 function finishPointer(e,cancelled=false){if(!pointers.has(e.pointerId))return;e.preventDefault();pointers.delete(e.pointerId);if(blocked){if(pointers.size>=2)startPinch();else pinch=null;if(!pointers.size)blocked=false;return}if(drag&&drag.id===e.pointerId){if(cancelled)rollbackStroke();else if(drag.before)commitStroke();else if(!drag.moved)queueTap(pointer(e));drag=null}}
 
 const useTouchEvents='ontouchstart' in window || navigator.maxTouchPoints>0;
+// Fallback for iOS versions that still zoom on closely spaced taps outside the drawing surface.
+// Do not interfere with native file pickers, text entry, form controls or the editor's own gestures.
+let previousPageTap=null,pageTouchStart=null;
+function isNativeControl(target){return !!(target&&target.closest&&target.closest('button,a,input,label,select,textarea,summary,[contenteditable],#view'))}
+function resetPageTap(){previousPageTap=null;pageTouchStart=null}
+document.addEventListener('touchstart',e=>{
+ if(e.touches.length!==1||isNativeControl(e.target)){resetPageTap();return}
+ const t=e.touches[0];pageTouchStart={id:t.identifier,x:t.clientX,y:t.clientY,time:e.timeStamp};
+},{passive:true});
+document.addEventListener('touchmove',e=>{
+ if(!pageTouchStart)return;
+ const t=e.touches[0];if(e.touches.length!==1||!t||Math.hypot(t.clientX-pageTouchStart.x,t.clientY-pageTouchStart.y)>12)resetPageTap();
+},{passive:true});
+document.addEventListener('touchcancel',resetPageTap,{passive:true});
+document.addEventListener('touchend',e=>{
+ if(isNativeControl(e.target)||!pageTouchStart||e.touches.length){resetPageTap();return}
+ const t=Array.from(e.changedTouches).find(t=>t.identifier===pageTouchStart.id),start=pageTouchStart;pageTouchStart=null;
+ if(!t||e.timeStamp-start.time>350||Math.hypot(t.clientX-start.x,t.clientY-start.y)>12){previousPageTap=null;return}
+ const now=e.timeStamp,old=previousPageTap;
+ if(old&&now-old.time<=350&&now>=old.time&&Math.hypot(t.clientX-old.x,t.clientY-old.y)<30){
+  if(e.cancelable)e.preventDefault();previousPageTap=null;
+ }else previousPageTap={time:now,x:t.clientX,y:t.clientY};
+},{passive:false});
+
 const acceptPointer=e=>!(useTouchEvents&&e.pointerType==='touch');
 view.addEventListener('pointerdown',e=>{if(acceptPointer(e))beginInput(e)});
 view.addEventListener('pointermove',e=>{if(acceptPointer(e))moveInput(e)});
