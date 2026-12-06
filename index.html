@@ -22,7 +22,7 @@ body.editing{overflow:hidden;overscroll-behavior:none}
 #editorScreen #view,#editorScreen #canvas{touch-action:none;-webkit-touch-callout:none;-webkit-user-drag:none;-webkit-tap-highlight-color:transparent}
 #editorScreen #canvas{pointer-events:none}
 #editorScreen #view{cursor:crosshair}
-</style></head><body><main><header><div><h1>Picto AR Studio</h1><p>全身イラストから、現実空間へ。</p></div><span class="tag">PWA 0.7</span></header>
+</style></head><body><main><header><div><h1>Picto AR Studio</h1><p>全身イラストから、現実空間へ。</p></div><span class="tag">PWA 0.8</span></header>
 <section class="panel" style="margin-bottom:14px" aria-labelledby="readerTitle">
 <div class="step">AR / READER</div><h2 id="readerTitle">保存済みARを開く</h2>
 <label for="readerFile">「ファイル」からUSDZを選択</label>
@@ -48,7 +48,11 @@ body.editing{overflow:hidden;overscroll-behavior:none}
 </ol><p>等身大は少し離れて配置すると全身を確認しやすくなります。初めてなら下の高さ設定で卓上サイズ（25cm）から試せます。</p>
 <p>カメラや床認識はiOSのAR Quick Lookが担当します。AR画面が開かない場合はSafariで開くか、ファイルに保存して開いてください。</p></details>
 </section>
-<div class="controls"><section class="panel"><div class="step">01 / IMPORT</div><h2>画像を選択</h2><button id="pasteCutout" class="primary wide" type="button" style="margin-bottom:8px">切り抜いた画像を貼り付け</button><p>iPhoneの「写真」で人物を長押し → コピー → このボタン。確認が出たらペーストを許可してください。</p><input type="file" id="file" accept="image/*" aria-label="全身画像を選択"><p>貼り付けできない場合は、写真の切り抜きを共有して「ファイルに保存」し、上の画像選択から読み込んでください。</p><p id="runtime" role="status" style="color:#ffce9b">動作確認：スクリプトが起動していません。HTMLプレビューではなくSafariのWebページとして開いてください。</p><p>単色・無地背景の全身画像を推奨。透過済みPNGも使えます。</p></section><section class="panel" id="previewPanel" hidden>
+<div class="controls"><section class="panel"><div class="step">01 / IMPORT</div><h2>画像を選択</h2><label for="file" class="button primary wide" style="position:relative;margin-bottom:8px;overflow:hidden;cursor:pointer">写真・画像ファイルを選択<input type="file" id="file" accept="image/*" aria-label="写真・画像ファイルを選択" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;margin:0"></label>
+<button id="pasteCutout" class="wide" type="button">切り抜いた画像を貼り付け</button>
+<button id="cancelPaste" class="wide" type="button" hidden style="margin-top:6px">貼り付けをキャンセル</button>
+<p id="importStatus" role="status" aria-live="polite">写真アプリで人物を長押し → コピー → 貼り付け。通常の画像選択はいつでも利用できます。</p>
+<p>貼り付けできない場合は、写真の切り抜きを共有して「ファイルに保存」し、画像選択から読み込んでください。</p><p id="runtime" role="status" style="color:#ffce9b">動作確認：スクリプトが起動していません。HTMLプレビューではなくSafariのWebページとして開いてください。</p><p>単色・無地背景の全身画像を推奨。透過済みPNGも使えます。</p></section><section class="panel" id="previewPanel" hidden>
 <div class="spread"><h2>人物プレビュー</h2><span class="tag" id="info">未選択</span></div>
 <div class="viewport" id="previewBox"><canvas id="mainPreview" aria-label="人物プレビュー"></canvas></div>
 <div class="meta" id="meta">透過部分は市松模様で表示されます。</div>
@@ -64,10 +68,17 @@ body.editing{overflow:hidden;overscroll-behavior:none}
 </section><script>
 'use strict'; const $=id=>document.getElementById(id); const c=$('canvas'),ctx=c.getContext('2d',{willReadFrequently:true});let original=null,history=[],mode='',stroke=null,asset=null,url=null,previewUrl=null,sourceName=''; const enc=new TextEncoder();const buttons=['auto','pick','erase','restore','reset','png','build','editOpen'];
 function status(s,err=false){for(const id of ['status','editorStatus']){$(id).textContent=s;$(id).classList.toggle('error',err)}}function activate(m){mode=m;for(const k of ['pick','erase','restore']){$(k).classList.toggle('active',k===m);$(k).setAttribute('aria-pressed',String(k===m))}$('view').style.cursor=m==='pick'?'cell':'crosshair'}function invalidate(){if(url)URL.revokeObjectURL(url);if(previewUrl)URL.revokeObjectURL(previewUrl);url=previewUrl=null;asset=null;$('downloads').hidden=true}function remember(image){history.push(image);if(history.length>5)history.shift();$('undo').disabled=false;invalidate()}function snap(){remember(ctx.getImageData(0,0,c.width,c.height))}function update(){const d=ctx.getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]<128)n++;$('info').textContent=c.width+' × '+c.height;$('meta').textContent='透過領域 '+(100*n/(c.width*c.height)).toFixed(1)+'% ・ '+sourceName;const p=$('mainPreview'),k=Math.min(1,560/Math.max(c.width,c.height));p.width=Math.max(1,Math.round(c.width*k));p.height=Math.max(1,Math.round(c.height*k));p.getContext('2d').drawImage(c,0,0,p.width,p.height);return n;}
-let importBusy=false;
-function importLock(on){importBusy=on;$('file').disabled=on;$('pasteCutout').disabled=on}
-async function loadImage(f){if(!f)return;status('画像を読み込んでいます：'+f.name);try{const tmp=URL.createObjectURL(f);const im=new Image();try{await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(Error('画像形式を読み込めません'));im.src=tmp;});const scale=Math.min(1,2200/Math.max(im.naturalWidth,im.naturalHeight),Math.sqrt(3000000/(im.naturalWidth*im.naturalHeight)));c.width=Math.max(1,Math.round(im.naturalWidth*scale));c.height=Math.max(1,Math.round(im.naturalHeight*scale));ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(im,0,0,c.width,c.height);}finally{URL.revokeObjectURL(tmp)}original=ctx.getImageData(0,0,c.width,c.height);history=[];invalidate();activate('');$('undo').disabled=true;for(const k of buttons)$(k).disabled=false;$('previewPanel').hidden=false;sourceName=f.name;$('name').value=f.name.replace(/\.[^.]+$/,'')+'_AR';$('swatch').hidden=true;const transparent=update();if(transparent>0){status('透過領域のある画像を読み込みました。そのままAR生成できます。必要な場合だけ画像を編集してください。');}else{status('画像を読み込みました。必要な部分を切り抜いてください。');openEditor();}}catch(e){status('画像を読み込めませんでした。PNGまたはJPEGをお試しください。 ('+(e.message||e.name||'不明なエラー')+')',true)}finally{$('file').value=''}}
-$('file').onchange=async()=>{if(importBusy)return;const f=$('file').files[0];if(!f)return;importLock(true);try{await loadImage(f)}finally{importLock(false)}};
+
+let importSequence=0, pastePending=false;
+function importMessage(message,error=false){$('importStatus').textContent=message;$('importStatus').style.color=error?'#ffb7ba':'';status(message,error)}
+function setPastePending(on){pastePending=on;$('pasteCutout').disabled=on;$('cancelPaste').hidden=!on}
+function cancelImport(){importSequence++;setPastePending(false);return importSequence}
+function withTimeout(p,ms,message){let timer;return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(message)),ms)})]).finally(()=>clearTimeout(timer))}
+async function loadImage(f,ticket){if(!f||ticket!==importSequence)return;importMessage('画像を読み込んでいます：'+f.name);try{const tmp=URL.createObjectURL(f);const im=new Image();try{await withTimeout(new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(Error('画像形式を読み込めません'));im.src=tmp;}),15000,'画像の読み込みがタイムアウトしました。');if(ticket!==importSequence)return;const scale=Math.min(1,2200/Math.max(im.naturalWidth,im.naturalHeight),Math.sqrt(3000000/(im.naturalWidth*im.naturalHeight)));c.width=Math.max(1,Math.round(im.naturalWidth*scale));c.height=Math.max(1,Math.round(im.naturalHeight*scale));ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(im,0,0,c.width,c.height);}finally{URL.revokeObjectURL(tmp)}original=ctx.getImageData(0,0,c.width,c.height);history=[];invalidate();activate('');$('undo').disabled=true;for(const k of buttons)$(k).disabled=false;$('previewPanel').hidden=false;sourceName=f.name;$('name').value=f.name.replace(/\.[^.]+$/,'')+'_AR';$('swatch').hidden=true;const transparent=update();if(transparent>0){importMessage('透過領域のある画像を読み込みました。そのままAR生成できます。必要な場合だけ画像を編集してください。');}else{importMessage('画像を読み込みました。必要な部分を切り抜いてください。');openEditor();}}catch(e){if(ticket===importSequence)importMessage('画像を読み込めませんでした。PNGまたはJPEGをお試しください。 ('+(e.message||e.name||'不明なエラー')+')',true)}}
+
+$('file').addEventListener('click',()=>{if(pastePending){cancelImport();importMessage('貼り付けを中止しました。画像を選択してください。')}});
+$('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;const ticket=cancelImport();await loadImage(f,ticket)};
+$('cancelPaste').onclick=()=>{cancelImport();importMessage('貼り付けを中止しました。画像選択も利用できます。')};
 async function readCutoutImage(clipboard){
  const items=await clipboard.read();
  for(const item of items){
@@ -76,10 +87,21 @@ async function readCutoutImage(clipboard){
  }
  throw Error('コピーされた画像が見つかりません。写真で被写体を長押しして「コピー」を選んでください。');
 }
-$('pasteCutout').onclick=async()=>{if(importBusy)return;importLock(true);try{
- if(!navigator.clipboard||typeof navigator.clipboard.read!=='function')throw Error('この環境では画像の貼り付けに対応していません。Safariで開くか、切り抜きをファイルに保存してください。');
- const file=await readCutoutImage(navigator.clipboard);await loadImage(file);
- }catch(e){status('貼り付けできませんでした。'+(e.name==='NotAllowedError'?'ペーストを許可するか、切り抜きをファイルに保存してください。':e.message||'ファイルから読み込んでください。'),true)}finally{importLock(false)}};
+
+$('pasteCutout').onclick=async()=>{
+ if(pastePending)return;
+ const ticket=++importSequence;
+ // Start clipboard.read in the original tap; never disable the native file input.
+ try{
+ if(!navigator.clipboard||typeof navigator.clipboard.read!=='function')throw Error('この環境では画像貼り付けに対応していません。画像選択を利用してください。');
+ const reading=readCutoutImage(navigator.clipboard);
+ setPastePending(true);importMessage('貼り付けの許可を確認中です。iPhoneの「ペースト」が表示されたら許可してください。');
+ const file=await withTimeout(reading,20000,'貼り付けの待ち時間を超えました。もう一度試すか画像選択をご利用ください。');
+ if(ticket!==importSequence)return;
+ await loadImage(file,ticket);
+ }catch(e){if(ticket===importSequence)importMessage('貼り付けできませんでした。'+(e.name==='NotAllowedError'?'ペーストを許可するか、切り抜きをファイルに保存してください。':e.message||'画像選択を利用してください。'),true)}
+ finally{if(ticket===importSequence)setPastePending(false)}
+};
 $('tol').oninput=()=>$('tolval').textContent=$('tol').value;$('brush').oninput=()=>$('brushval').textContent=$('brush').value+'%';for(const k of ['height','name'])$(k).oninput=invalidate;
 function sample(d,p){return [d[p*4],d[p*4+1],d[p*4+2]]}function distance(a,b){return Math.sqrt(((a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2)/3)}function flood(seeds,ref){if(!original)return;const w=c.width,h=c.height,im=ctx.getImageData(0,0,w,h),d=im.data,N=w*h,tol=+$('tol').value;const q=new Int32Array(N),seen=new Uint8Array(N);let head=0,tail=0,removed=0;function add(p){if(seen[p])return;seen[p]=1;const i=p*4;if(d[i+3]===0||distance(sample(d,p),ref)<=tol)q[tail++]=p;}for(const p of seeds)add(p);while(head<tail){const p=q[head++],i=p*4;if(d[i+3]){d[i+3]=0;removed++}const x=p%w;if(x>0)add(p-1);if(x<w-1)add(p+1);if(p>=w)add(p-w);if(p<N-w)add(p+w)}if(!removed){status('除去できる背景が見つかりません。許容範囲や背景色を調整してください。');return;}snap();ctx.putImageData(im,0,0);update();status('背景を除去しました。必要に応じてブラシで輪郭を修正してください。');}
 $('auto').onclick=()=>{const w=c.width,h=c.height,d=ctx.getImageData(0,0,w,h).data;const corners=[0,w-1,w*(h-1),w*h-1].filter(p=>d[p*4+3]>20);if(!corners.length){status('四隅はすでに透過済みです。そのまま出力するか背景色を指定してください。');return}const colors=corners.map(p=>sample(d,p));let ref=colors.reduce((best,a)=>colors.filter(b=>distance(a,b)<30).length>colors.filter(b=>distance(best,b)<30).length?a:best,colors[0]);let seeds=[];for(let x=0;x<w;x++){seeds.push(x,(h-1)*w+x)}for(let y=1;y<h-1;y++)seeds.push(y*w,y*w+w-1);$('swatch').hidden=false;$('swatch').style.background=`rgb(${ref.join(',')})`;activate('erase');flood(seeds,ref)};
