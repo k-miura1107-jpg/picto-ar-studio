@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Picto AR Studio</title><meta name="theme-color" content="#101118"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Picto AR Studio</title><meta name="theme-color" content="#101118"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><style>
 :root{color-scheme:dark;--bg:#101118;--panel:#1b1c27;--muted:#a5a6b6;--ink:#f5f3fa;--accent:#c4b0ef;--line:#333545}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1050px;margin:auto;padding: max(24px, env(safe-area-inset-top)) 16px max(40px, env(safe-area-inset-bottom))}header{margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:26px;letter-spacing:-.7px;margin:0}h2{font-size:16px;margin:0 0 12px}p{margin:6px 0;color:var(--muted);font-size:13px}.tag{font-size:11px;padding:3px 9px;border:1px solid var(--line);border-radius:20px;color:var(--muted);white-space:nowrap}.layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px}.panel{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:16px}.controls{display:grid;gap:12px;align-content:start}.row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}button,.button{border:1px solid #45465a;background:#292b39;color:var(--ink);padding:10px 13px;min-height:42px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer;text-align:center;text-decoration:none;display:inline-block}button.primary,.button.primary{background:var(--accent);color:#201b2d;border-color:transparent}button:disabled{opacity:.4;cursor:default}button.active{outline:2px solid var(--accent);outline-offset:-2px;color:var(--accent)}.wide{width:100%}input[type=file]{display:block;width:100%;max-width:100%;font-size:16px;color:var(--ink);padding:8px;border:1px solid var(--line);border-radius:10px;background:#11121a}input[type=file]::file-selector-button{font:inherit;font-weight:600;background:var(--accent);color:#201b2d;border:0;border-radius:7px;padding:10px;margin-right:8px}input[type=range]{width:100%;accent-color:var(--accent)}input[type=text],input[type=number]{background:#11121a;border:1px solid var(--line);border-radius:8px;color:var(--ink);font:inherit;padding:8px;width:100%;min-width:0}label{font-size:13px;color:var(--muted)}.spread{display:flex;justify-content:space-between;align-items:center;gap:10px}.viewport{min-height:340px;height:min(60vh,620px);display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:12px;background-color:#b8b8bf;background-image:conic-gradient(#e1e1e5 25%,#b8b8bf 0 50%,#e1e1e5 0 75%,#b8b8bf 0);background-size:24px 24px;position:relative}.viewport.empty{background:#151620;border:1px dashed #4b4c5d}.viewport canvas{display:block;max-width:100%;max-height:100%;object-fit:contain;touch-action:none;cursor:crosshair}.placeholder{color:var(--muted);text-align:center;padding:18px}.meta{font-size:12px;margin-top:8px;color:var(--muted);overflow-wrap:anywhere}.status{padding:10px 12px;border-radius:8px;background:#12131b;color:#ddd5ef;min-height:44px;font-size:13px;overflow-wrap:anywhere}.status.error{color:#ffb7ba}.step{font-size:11px;color:var(--accent);letter-spacing:.12em;margin-bottom:5px}.note{font-size:12px;color:var(--muted)}.downloads{display:grid;grid-template-columns:1fr 1fr;gap:8px}.downloads[hidden], [hidden]{display:none!important}.swatch{display:inline-block;width:20px;height:20px;border:1px solid #999;border-radius:5px;vertical-align:middle}footer{margin-top:15px;color:var(--muted);font-size:12px}@media(max-width:700px){main{padding:max(16px, env(safe-area-inset-top)) 12px max(30px, env(safe-area-inset-bottom))}.layout{grid-template-columns:1fr}.viewport{height:49vh;min-height:250px}h1{font-size:23px}.panel{padding:13px}.row button{flex:1}header{margin-bottom:14px}} 
 #editorScreen{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom));gap:8px;height:100dvh;overflow:hidden}
 #editorScreen .editorbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
@@ -23,10 +23,12 @@ body.editing{overflow:hidden;overscroll-behavior:none}
 #editorScreen #canvas{pointer-events:none}
 #editorScreen #view{cursor:crosshair}
 
-/* Suppress Safari double-tap zoom throughout the app, while retaining normal scrolling and accessible pinch zoom outside the editor. */
-html,body,main,main *,#editorScreen,#editorScreen *{touch-action:manipulation}
+/* Keep the app UI at its normal scale. Only the drawing surface implements zoom. */
+html,body,main,main *,#editorScreen,#editorScreen *{touch-action:pan-x pan-y}
 #editorScreen #view,#editorScreen #view *{touch-action:none}
-</style></head><body><main><header><div><h1>Picto AR Studio</h1><p>全身イラストから、現実空間へ。</p></div><span class="tag">PWA 0.9.1</span></header>
+/* Prevent automatic iOS focus zoom for text/number fields. */
+input[type=text],input[type=number],textarea,select{font-size:16px}
+</style></head><body><main><header><div><h1>Picto AR Studio</h1><p>全身イラストから、現実空間へ。</p></div><span class="tag">PWA 0.9.2</span></header>
 <section class="panel" style="margin-bottom:14px" aria-labelledby="readerTitle">
 <div class="step">AR / READER</div><h2 id="readerTitle">保存済みARを開く</h2>
 <label for="readerFile">「ファイル」からUSDZを選択</label>
@@ -162,6 +164,22 @@ const useTouchEvents='ontouchstart' in window || navigator.maxTouchPoints>0;
 let previousPageTap=null,pageTouchStart=null;
 function isNativeControl(target){return !!(target&&target.closest&&target.closest('button,a,input,label,select,textarea,summary,[contenteditable],#view'))}
 function resetPageTap(){previousPageTap=null;pageTouchStart=null}
+// iOS Safari may ignore maximum-scale/user-scalable. Cancel page pinch gestures as well.
+// A pinch is delegated to the drawing editor only if every finger starts inside it.
+function isEditorTouch(t){return !!(t.target&&t.target.closest&&t.target.closest('#view'))}
+function guardPagePinch(e){
+ if(e.touches.length<2)return;
+ resetPageTap();
+ const allInside=!$('editorScreen').hidden&&Array.from(e.touches).every(isEditorTouch);
+ if(allInside)return;
+ if(e.cancelable)e.preventDefault();
+ if(!$('editorScreen').hidden&&pointers.size)resetGestures();
+ // Prevent a mixed inside/outside gesture from starting a new brush stroke.
+ if(!allInside&&Array.from(e.touches).some(isEditorTouch))e.stopPropagation();
+}
+for(const name of ['touchstart','touchmove'])document.addEventListener(name,guardPagePinch,{capture:true,passive:false});
+for(const name of ['gesturestart','gesturechange','gestureend'])document.addEventListener(name,e=>{if(e.cancelable)e.preventDefault()},{capture:true,passive:false});
+document.addEventListener('wheel',e=>{if(e.ctrlKey&&e.cancelable&&!(e.target&&e.target.closest&&e.target.closest('#view')))e.preventDefault()},{passive:false});
 document.addEventListener('touchstart',e=>{
  if(e.touches.length!==1||isNativeControl(e.target)){resetPageTap();return}
  const t=e.touches[0];pageTouchStart={id:t.identifier,x:t.clientX,y:t.clientY,time:e.timeStamp};
